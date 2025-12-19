@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IQ Analysis Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <script>
+    // 1. Register Annotation Plugin ONCE
+    Chart.register(window['chartjs-plugin-annotation']);
+
+    // 2. Define Custom Plugin ONCE for Imatest-style Text Overlays
+    const customTextPlugin = {
+        id: 'customTextOverlay',
+        afterDraw: (chart) => {
+            if (chart.config.options.customText) {
+                const ctx = chart.ctx;
+                const textLines = chart.config.options.customText;
+                ctx.save();
+                ctx.font = '12px "Courier New", monospace';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'top';
+                ctx.fillStyle = '#333';
+                
+                // Position: Top-left of chart area
+                let y = chart.chartArea.top + 10;
+                let x = chart.chartArea.left + 10;
+                
+                textLines.forEach(line => {
+                    ctx.fillText(line, x, y);
+                    y += 15;
+                });
+                ctx.restore();
+            }
+        }
+    };
+    Chart.register(customTextPlugin);
+</script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #c0392b;
+            --light-bg: #ecf0f1;
+            --white: #ffffff;
+            --text-color: #333333;
+            line-height: 1.6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--light-bg);
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: var(--white);
+            padding: 20px 0;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .timestamp {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .card {
+            background-color: var(--white);
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .score-display {
+            text-align: center;
+        }
+
+        .overall-score {
+            font-size: 72px;
+            font-weight: bold;
+            color: var(--primary-color);
+            line-height: 1;
+        }
+
+        .score-label {
+            font-size: 18px;
+            color: #7f8c8d;
+            margin-top: 10px;
+        }
+
+        .chart-section {
+            border-left: 5px solid var(--secondary-color);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .chart-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--primary-color);
+        }
+
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-pass {
+            background-color: rgba(39, 174, 96, 0.1);
+            color: var(--success-color);
+        }
+
+        .status-fail {
+            background-color: rgba(192, 57, 43, 0.1);
+            color: var(--danger-color);
+        }
+
+        .status-warning {
+            background-color: rgba(243, 156, 18, 0.1);
+            color: var(--warning-color);
+        }
+
+        .chart-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .chart-viz img {
+            max-width: 100%;
+            border-radius: 4px;
+            border: 1px solid #eee;
+        }
+
+        .metrics-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .metrics-table th,
+        .metrics-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        .metrics-table th {
+            color: #7f8c8d;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .summary-text {
+            background-color: #f9f9f9;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            margin-bottom: 20px;
+            border-left: 3px solid #ddd;
+        }
+
+        .spider-chart-container {
+            text-align: center;
+        }
+
+        .spider-chart-container img {
+            max-width: 100%;
+            max-height: 400px;
+        }
+
+        .interactive-charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        /* Crucial fix: Enforce height on chart containers */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+            /* Ensure the canvas respects the container height */
+            min-height: 300px;
+        }
+
+        /* Ensure canvas fills the space */
+        .chart-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* Color Accuracy Grid Styles */
+        .color-accuracy-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .color-patch {
+            aspect-ratio: 1;
+            position: relative;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .color-patch:hover {
+            transform: scale(1.05);
+            z-index: 10;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .patch-inner {
+            position: absolute;
+            top: 25%;
+            left: 25%;
+            width: 50%;
+            height: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .patch-label {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            font-size: 10px;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            font-weight: bold;
+        }
+
+        .patch-delta {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            padding: 1px 3px;
+            border-radius: 3px;
+        }
+
+        @media (max-width: 768px) {
+
+            .summary-grid,
+            .chart-content,
+            .interactive-charts {
+                grid-template-columns: 1fr;
+            }
+        }
+        /* ========== Chart Groups for MCC Report ========== */
+        .chart-group {
+            margin-bottom: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+			border-radius: 8px 8px 0 0;
+        }
+
+        /* 1. CSS Update - Flexible Grid (handles 2+ charts per group) */
+        .chart-group-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+			border-radius: 0 0 8px 8px;
+			height: auto;
+        }
+
+        .chart-wrapper {
+            background: white;
+            border-radius: 6px;
+            padding: 15px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+			min-height: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .chart-title-custom {
+            font-size: 12px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            text-align: center;
+            white-space: pre-wrap;
+            line-height: 1.4;
+        }
+
+        .chart-values-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+			padding-bottom: 5px;
+        }
+
+        .chart-value-item {
+            background: #f0f4f8;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-family: monospace;
+        }
+
+        .chart-value-item strong {
+            color: #3498db;
+        }
+
+        /* Chroma color legend */
+        .chroma-legend {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 10px;
+            font-size: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+
+        /* ========== Heatmap Styles ========== */
+        .heatmap-container {
+            margin: 20px auto;
+            max-width: 500px;
+        }
+
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f8f9fa;
+            padding: 10px;
+        }
+
+        .heatmap-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            border-radius: 2px;
+            min-height: 40px;
+        }
+
+        .heatmap-title {
+            text-align: center;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .heatmap-colorbar {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+
+        .heatmap-summary {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+
+        .heatmap-summary-item {
+            background: #f0f4f8;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-family: monospace;
+        }
+
+        /* ========== Info Panel Styles ========== */
+        .info-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            color: white;
+        }
+
+        .info-panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.3);
+            padding-bottom: 10px;
+        }
+
+        .info-panel-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .info-panel-item {
+            background: rgba(255,255,255,0.15);
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .info-panel-label {
+            font-size: 11px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .info-panel-value {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .info-panel-footer {
+            margin-top: 15px;
+            font-size: 11px;
+            opacity: 0.8;
+            text-align: center;
+            font-family: monospace;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="container">
+            <h1>Image Quality Analysis Report</h1>
+            <div class="timestamp">Generated: {{ generated_at }}</div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Executive Summary -->
+        <div class="card">
+            <div class="summary-grid">
+                <div class="score-display">
+                    <div class="overall-score">{{ "%.1f"|format(global_score) }}</div>
+                    <div class="score-label">Overall IQ Score</div>
+                </div>
+                <div class="spider-chart-container">
+                    {% if spider_chart_path %}
+                    <img src="{{ spider_chart_path }}" alt="IQ Spider Chart">
+                    {% else %}
+                    <p>No spider chart available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Analysis -->
+        <h2>Detailed Analysis</h2>
+
+        {% for report in reports %}
+        <div class="card chart-section">
+            <div class="chart-header">
+                <div class="chart-title">{{ report.chart_name }} <span
+                        style="font-weight: normal; font-size: 0.8em; color: #7f8c8d;">({{ report.chart_type }})</span>
+                </div>
+                <div class="status-badge status-{{ report.report.status|lower }}">
+                    {{ report.report.status }}
+                </div>
+            </div>
+
+            <div class="chart-content">
+                <div class="chart-details">
+                    <div class="summary-text">{{ report.report.summary }}</div>
+
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>Metric</th>
+                                <th>Value</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for key, value in report.report.details.items() %}
+                            <tr>
+                                <td>{{ key|replace('_', ' ')|title }}</td>
+                                <td>
+                                    {% if value is number %}
+                                    {{ "%.2f"|format(value) }}
+                                    {% else %}
+                                    {{ value }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            <tr>
+                                <td><strong>Score</strong></td>
+                                <td><strong>{{ "%.1f"|format(report.report.score) }}/100</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="chart-viz">
+                    <div style="margin-bottom: 20px;">
+                        <h4 style="margin-top: 0; color: #7f8c8d;">Results Analysis</h4>
+                        {% if report.results_viz %}
+                        <img src="{{ report.results_viz_rel }}" alt="Visualization for {{ report.chart_name }}">
+                        {% else %}
+                        <div style="padding: 40px; text-align: center; background: #f9f9f9; color: #999;">
+                            No results visualization available
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        <h4 style="margin-top: 0; color: #7f8c8d;">Region Detection (ROI)</h4>
+                        {% if report.detection_viz %}
+                        <img src="{{ report.detection_viz_rel }}" alt="Detection for {{ report.chart_name }}">
+                        {% else %}
+                        <div style="padding: 40px; text-align: center; background: #f9f9f9; color: #999;">
+                            No detection visualization available
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Edge Analysis Tabs (ESF & LSF) -->
+            {% if report.report.chart_data and report.report.chart_data.edge_analysis_tabs %}
+            <div style="margin-top: 30px; margin-bottom: 30px;">
+                <h3 style="color: var(--primary-color); margin-bottom: 20px;">Edge Analysis (ESF & LSF) - Per Region
+                </h3>
+
+                <!-- Tab Navigation -->
+                <div class="tab-navigation"
+                    style="display: flex; border-bottom: 2px solid #ddd; margin-bottom: 20px; flex-wrap: wrap;">
+                    {% for tab in report.report.chart_data.edge_analysis_tabs %}
+                    <button class="tab-button {% if loop.index == 1 %}active{% endif %}"
+                        onclick="switchEdgeTab(event, 'edge_tab_{{ tab.region_id }}')"
+                        style="padding: 10px 15px; border: none; background: {% if loop.index == 1 %}var(--secondary-color){% else %}#f0f0f0{% endif %};
+                                   color: {% if loop.index == 1 %}white{% else %}#333{% endif %}; cursor: pointer; margin-right: 5px; margin-bottom: 5px; border-radius: 5px 5px 0 0; font-size: 13px;">
+                        {{ tab.patch_name }}<br><small>(MTF50: {{ "%.3f"|format(tab.mtf50) }})</small>
+                    </button>
+                    {% endfor %}
+                </div>
+
+                <!-- Tab Content -->
+                {% for tab in report.report.chart_data.edge_analysis_tabs %}
+                <div id="edge_tab_{{ tab.region_id }}" class="tab-content"
+                    style="display: {% if loop.index == 1 %}block{% else %}none{% endif %};">
+                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 30px; margin-bottom: 20px;">
+                        <!-- ROI Image -->
+                        <div>
+                            <h4 style="color: #7f8c8d; margin-top: 0;">Edge ROI</h4>
+                            {% if tab.roi_image_data_uri %}
+                            <img src="{{ tab.roi_image_data_uri }}" alt="ROI for {{ tab.patch_name }}"
+                                style="width: 100%; max-height: 550px; object-fit: contain; border: 1px solid #ddd; border-radius: 4px;">
+                            <p style="font-size: 12px; color: #7f8c8d; margin-top: 10px;">
+                                MTF50: {{ "%.4f"|format(tab.mtf50) }} | MTF20: {{ "%.4f"|format(tab.mtf20) }}
+                            </p>
+                            {% else %}
+                            <div
+                                style="padding: 40px; text-align: center; background: #f9f9f9; color: #999; border: 1px dashed #ddd; border-radius: 4px;">
+                                ROI image not available
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- ESF and LSF Charts -->
+                        <div>
+                            <div style="margin-bottom: 20px;">
+                                <h4 style="color: #7f8c8d; margin-top: 0;">Edge Spread Function (ESF)</h4>
+                                <div style="height: 250px;">
+                                    <canvas id="esf_chart_{{ tab.region_id }}"></canvas>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 style="color: #7f8c8d; margin-top: 0;">Line Spread Function (LSF)</h4>
+                                <div style="height: 250px;">
+                                    <canvas id="lsf_chart_{{ tab.region_id }}"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="background: #f9f9f9; padding: 15px; border-radius: 5px;">
+                        <strong>Region: {{ tab.patch_name }}</strong><br>
+                        MTF50: {{ "%.4f"|format(tab.mtf50) }} cycles/pixel |
+                        MTF20: {{ "%.4f"|format(tab.mtf20) }} cycles/pixel
+                    </div>
+                </div>
+                {% endfor %}
+
+                <!-- Tab Switching Script -->
+                <script>
+                    function switchEdgeTab(evt, tabId) {
+                        // Hide all tab content
+                        var tabContents = document.getElementsByClassName('tab-content');
+                        for (var i = 0; i < tabContents.length; i++) {
+                            tabContents[i].style.display = 'none';
+                        }
+
+                        // Remove active class from all buttons
+                        var tabButtons = document.getElementsByClassName('tab-button');
+                        for (var i = 0; i < tabButtons.length; i++) {
+                            tabButtons[i].style.background = '#f0f0f0';
+                            tabButtons[i].style.color = '#333';
+                            tabButtons[i].classList.remove('active');
+                        }
+
+                        // Show selected tab and mark button as active
+                        document.getElementById(tabId).style.display = 'block';
+                        evt.currentTarget.style.background = 'var(--secondary-color)';
+                        evt.currentTarget.style.color = 'white';
+                        evt.currentTarget.classList.add('active');
+                    }
+
+                    // Initialize charts for all tabs (ESF and LSF)
+                    {% for tab in report.report.chart_data.edge_analysis_tabs %}
+                    (function () {
+                        // ESF Chart
+                        const esfCtx = document.getElementById('esf_chart_{{ tab.region_id }}').getContext('2d');
+                        new Chart(esfCtx, {
+                            type: '{{ tab.esf_chart.type }}',
+                            data: {
+                                labels: {{ tab.esf_chart.labels | tojson }},
+                                datasets: {{ tab.esf_chart.datasets | tojson }}
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: { display: true }
+                                },
+                                scales: {
+                                    x: {
+                                        title: {
+                                            display: true,
+                                            text: '{{ tab.esf_chart.axis_labels.x if tab.esf_chart.axis_labels else "Position" }}'
+                                        }
+                                    },
+                                    y: {
+                                        title: {
+                                            display: true,
+                                            text: '{{ tab.esf_chart.axis_labels.y if tab.esf_chart.axis_labels else "Value" }}'
+                                        }
+                                    }
+                                }
+                            }
+                        });
+
+                        // LSF Chart
+                        const lsfCtx = document.getElementById('lsf_chart_{{ tab.region_id }}').getContext('2d');
+                        new Chart(lsfCtx, {
+                            type: '{{ tab.lsf_chart.type }}',
+                            data: {
+                                labels: {{ tab.lsf_chart.labels | tojson }},
+                                datasets: {{ tab.lsf_chart.datasets | tojson }}
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: { display: true }
+                                },
+                                scales: {
+                                    x: {
+                                        title: {
+                                            display: true,
+                                            text: '{{ tab.lsf_chart.axis_labels.x if tab.lsf_chart.axis_labels else "Position" }}'
+                                        }
+                                    },
+                                    y: {
+                                        title: {
+                                            display: true,
+                                            text: '{{ tab.lsf_chart.axis_labels.y if tab.lsf_chart.axis_labels else "Value" }}'
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    })();
+                    {% endfor %}
+                </script>
+            </div>
+            {% endif %}
+
+			<!-- Color Accuracy Grid Section (NOW ISOLATED) -->
+			{% if report.report.chart_data.color_accuracy_grid_data %}
+			<div style="text-align: center; margin-top: 40px; margin-bottom: 40px; padding: 10px;">
+				<h3>Color Accuracy Representation</h3>
+				<p style="color: #7f8c8d;">Outer: Reference | Inner: Actual</p>
+				<div id="colorAccuracyGrid_{{ report.chart_name|lower|replace(' ', '-') }}" class="color-accuracy-grid"></div>
+			</div>
+
+			<script>
+				// Script for rendering color accuracy grid data
+				(function() {
+					const gridData = {{ report.report.chart_data.color_accuracy_grid_data | tojson | default('null') }};
+					const gridContainer = document.getElementById('colorAccuracyGrid_{{ report.chart_name|lower|replace(' ', '-') }}');
+					if (gridData && gridContainer) {
+						gridData.forEach(patch => {
+							const el = document.createElement('div');
+							el.className = 'color-patch';
+							// Reference color (Outer)
+							el.style.backgroundColor = `rgb(${patch.ref_rgb[0]}, ${patch.ref_rgb[1]}, ${patch.ref_rgb[2]})`;
+							el.title = `Patch ${patch.id}\nRef: ${patch.ref_rgb}\nAct: ${patch.act_rgb}\nDelta E: ${patch.delta_e.toFixed(2)}`;
+							// Actual color (Inner)
+							const inner = document.createElement('div');
+							inner.className = 'patch-inner';
+							inner.style.backgroundColor = `rgb(${patch.act_rgb[0]}, ${patch.act_rgb[1]}, ${patch.act_rgb[2]})`;
+
+							// Labels
+							const label = document.createElement('div');
+							label.className = 'patch-label';
+							label.innerText = patch.id;
+							const delta = document.createElement('div');
+							delta.className = 'patch-delta';
+							delta.innerText = `Δ${patch.delta_e.toFixed(1)}`;
+							el.appendChild(inner);
+							el.appendChild(label);
+							el.appendChild(delta);
+							gridContainer.appendChild(el);
+						});
+					}
+				})();
+            </script>
+			{% endif %}
+
+            {# ===== ISO Sensitivity Info Panel (Dynamic Range Processor) ===== #}
+            {% if report.report.chart_data.iso_sensitivity %}
+            {% set iso_data = report.report.chart_data.iso_sensitivity %}
+            <div class="info-panel">
+                <div class="info-panel-title">{{ iso_data.title|default('ISO Sensitivity Analysis') }}</div>
+                <div class="info-panel-grid">
+                    {% for label, value in iso_data.data.items() %}
+                    <div class="info-panel-item">
+                        <div class="info-panel-label">{{ label }}</div>
+                        <div class="info-panel-value">{{ value }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if iso_data.custom_text %}
+                <div class="info-panel-footer">
+                    {% for line in iso_data.custom_text %}
+                    {{ line }}<br>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {# ===== MTF Heatmap (eSFR Processor) ===== #}
+            {% if report.report.chart_data.mtf_heatmap %}
+            {% set heatmap = report.report.chart_data.mtf_heatmap %}
+            <div class="heatmap-container">
+                <div class="heatmap-title">{{ heatmap.title|default('MTF50 Spatial Heatmap') }}</div>
+                <div id="mtfHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
+                     style="grid-template-columns: repeat({{ heatmap.data[0]|length }}, 1fr);"></div>
+                <div class="heatmap-colorbar">
+                    <span>{{ heatmap.colorscale.min|round(4) }}</span>
+                    <span>Low → High MTF50</span>
+                    <span>{{ heatmap.colorscale.max|round(4) }}</span>
+                </div>
+                {% if heatmap.summary_values %}
+                <div class="heatmap-summary">
+                    {% for k, v in heatmap.summary_values.items() %}
+                    <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            <script>
+            (function() {
+                const heatmapData = {{ heatmap.data|tojson }};
+                const colorscale = {{ heatmap.colorscale|tojson }};
+                const container = document.getElementById('mtfHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+
+                if (heatmapData && container) {
+                    const minVal = colorscale.min;
+                    const maxVal = colorscale.max;
+                    const range = maxVal - minVal || 1;
+
+                    heatmapData.forEach(row => {
+                        row.forEach(val => {
+                            const cell = document.createElement('div');
+                            cell.className = 'heatmap-cell';
+
+                            // Normalize value to 0-1
+                            const normalized = (val - minVal) / range;
+
+                            // Interpolate color (blue -> green -> yellow -> red)
+                            let r, g, b;
+                            if (normalized < 0.33) {
+                                const t = normalized / 0.33;
+                                r = Math.round(52 + (46 - 52) * t);
+                                g = Math.round(152 + (204 - 152) * t);
+                                b = Math.round(219 + (113 - 219) * t);
+                            } else if (normalized < 0.66) {
+                                const t = (normalized - 0.33) / 0.33;
+                                r = Math.round(46 + (241 - 46) * t);
+                                g = Math.round(204 + (196 - 204) * t);
+                                b = Math.round(113 + (15 - 113) * t);
+                            } else {
+                                const t = (normalized - 0.66) / 0.34;
+                                r = Math.round(241 + (231 - 241) * t);
+                                g = Math.round(196 + (76 - 196) * t);
+                                b = Math.round(15 + (60 - 15) * t);
+                            }
+
+                            cell.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+                            cell.textContent = val.toFixed(3);
+                            cell.title = `MTF50: ${val.toFixed(4)}`;
+                            container.appendChild(cell);
+                        });
+                    });
+                }
+            })();
+            </script>
+            {% endif %}
+
+            {# ===== PRNU Heatmap (Uniformity Processor) ===== #}
+            {% if report.report.chart_data.prnu_heatmap %}
+            {% set prnu_heatmap = report.report.chart_data.prnu_heatmap %}
+            <div class="heatmap-container">
+                <div class="heatmap-title">{{ prnu_heatmap.title|default('PRNU Spatial Distribution') }}</div>
+                <div id="prnuHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
+                     style="grid-template-columns: repeat({{ prnu_heatmap.data[0]|length if prnu_heatmap.data else 1 }}, 1fr);"></div>
+                <div class="heatmap-colorbar">
+                    <span>{{ prnu_heatmap.colorscale.min|round(2) }}%</span>
+                    <span>Green=Uniform → Red=Non-uniform</span>
+                    <span>{{ prnu_heatmap.colorscale.max|round(2) }}%</span>
+                </div>
+                {% if prnu_heatmap.summary_values %}
+                <div class="heatmap-summary">
+                    {% for k, v in prnu_heatmap.summary_values.items() %}
+                    <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            <script>
+            (function() {
+                const heatmapData = {{ prnu_heatmap.data|tojson }};
+                const colorscale = {{ prnu_heatmap.colorscale|tojson }};
+                const container = document.getElementById('prnuHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+
+                if (heatmapData && container) {
+                    const minVal = colorscale.min;
+                    const maxVal = colorscale.max;
+                    const range = maxVal - minVal || 1;
+
+                    heatmapData.forEach(row => {
+                        row.forEach(val => {
+                            const cell = document.createElement('div');
+                            cell.className = 'heatmap-cell';
+
+                            // Normalize value to 0-1
+                            const normalized = (val - minVal) / range;
+
+                            // Green to Yellow to Red
+                            let r, g, b;
+                            if (normalized < 0.5) {
+                                const t = normalized / 0.5;
+                                r = Math.round(46 + (241 - 46) * t);
+                                g = Math.round(204 + (196 - 204) * t);
+                                b = Math.round(113 + (15 - 113) * t);
+                            } else {
+                                const t = (normalized - 0.5) / 0.5;
+                                r = Math.round(241 + (231 - 241) * t);
+                                g = Math.round(196 + (76 - 196) * t);
+                                b = Math.round(15 + (60 - 15) * t);
+                            }
+
+                            cell.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+                            cell.textContent = val.toFixed(1) + '%';
+                            cell.title = `PRNU: ${val.toFixed(2)}%`;
+                            container.appendChild(cell);
+                        });
+                    });
+                }
+            })();
+            </script>
+            {% endif %}
+
+            {# ===== Chart Groups (Side-by-Side Layout) ===== #}
+            {% if report.report.chart_data and report.report.chart_data.chart_groups %}
+            <div style="margin-top: 30px;">
+                {% for group in report.report.chart_data.chart_groups %}
+                <div class="chart-group">
+                    <div class="chart-group-header"><span>{{ group.title }}</span></div>
+                    <div class="chart-group-content">
+                        {% for chart_key, chart_val in group.charts.items() %}
+                        {% if chart_val %}
+                        <div class="chart-wrapper">
+                            {% if chart_val.title %}<div class="chart-title-custom">{{ chart_val.title }}</div>{% endif %}
+                            <div class="chart-container">
+                                <canvas id="grp_{{ loop.index0 }}_{{ chart_key }}_{{ report.chart_type }}"></canvas>
+                            </div>
+                            {% if chart_val.summary_values %}
+                            <div class="chart-values-box">
+                                {% for k, v in chart_val.summary_values.items() %}
+                                <div class="chart-value-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                            {% if chart_key == 'chroma_saturation' %}
+                            <div class="chroma-legend">
+                                <div class="legend-item"><div class="legend-color" style="background:#4ECDC4;"></div>Excellent (&lt;10%)</div>
+                                <div class="legend-item"><div class="legend-color" style="background:#95E1D3;"></div>Good (&lt;20%)</div>
+                                <div class="legend-item"><div class="legend-color" style="background:#FFE66D;"></div>Acceptable (&lt;30%)</div>
+                                <div class="legend-item"><div class="legend-color" style="background:#FF6B6B;"></div>Poor (&gt;30%)</div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <script>
+    // (Plugin definition and registration REMOVED from here)
+
+    (function() {
+        {% for group in report.report.chart_data.chart_groups %}
+        {% for chart_key, chart_val in group.charts.items() %}
+        {% if chart_val %}
+        new Chart(document.getElementById('grp_{{ loop.index0 }}_{{ chart_key }}_{{ report.chart_type }}'), {
+            type: '{{ chart_val.type|default("line") }}',
+            data: { labels: {{ chart_val.labels|tojson }}, datasets: {{ chart_val.datasets|tojson }} },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { 
+                    legend: { display: true }, 
+                    title: { display: false },
+                    annotation: {{ chart_val.annotations|tojson|safe if chart_val.annotations else '{}' }}
+                },
+                customText: {{ chart_val.custom_text|tojson|safe if chart_val.custom_text else 'null' }},
+                scales: {
+                    x: { 
+                        title: { display: true, text: '{{ chart_val.axis_labels.x|default("") }}' },
+                        grid: { display: true, drawBorder: true, color: '#e0e0e0',  borderDash: [5, 5] }
+                    },
+                    y: { 
+                        title: { display: true, text: '{{ chart_val.axis_labels.y|default("") }}' },
+                        grid: { display: true, drawBorder: true, color: '#e0e0e0', borderDash: [5, 5] }
+                    }
+                }
+            }
+        });
+        {% endif %}
+        {% endfor %}
+        {% endfor %}
+    })();
+</script>
+            {% endif %}
+
+
+            {# ===== Standard Charts ===== #}
+            {% if report.report.chart_data and report.report.chart_data.standard_charts %}
+            <div class="interactive-charts">
+                {% for chart_key, chart_val in report.report.chart_data.standard_charts.items() %}
+                {% if chart_val %}
+                <div class="chart-container">
+                    <canvas id="std_{{ chart_key }}"></canvas>
+                    {% if chart_val.summary_values %}
+                    <div class="chart-values-box">
+                        {% for k, v in chart_val.summary_values.items() %}
+                        <div class="chart-value-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <script>
+            (function () {
+                                {% for chart_key, chart_val in report.report.chart_data.standard_charts.items() %}
+                {% if chart_val %}
+                new Chart(document.getElementById('std_{{ chart_key }}'), {
+                    type: '{{ chart_val.type|default("line") }}',
+                    data: { labels: {{ chart_val.labels|tojson }}, datasets: {{ chart_val.datasets|tojson }} },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { 
+                            title: { display: true, text: '{{ chart_key|replace("_", " ")|title }}' },
+                            // ADDED: Annotation support
+                            annotation: {{ chart_val.annotations|tojson|safe if chart_val.annotations else '{}' }}
+                        },
+                        // ADDED: Custom text support
+                        customText: {{ chart_val.custom_text|tojson|safe if chart_val.custom_text else 'null' }},
+                        scales: {
+                            x: { title: { display: true, text: '{{ chart_val.axis_labels.x|default("") }}' }},
+                            y: { title: { display: true, text: '{{ chart_val.axis_labels.y|default("") }}' }}
+                        }
+                    }
+                });
+                {% endif %}
+                {% endfor %}
+            })();
+            </script>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+    </div>
+</body>
+
+</html>

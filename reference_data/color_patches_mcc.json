@@ -1,0 +1,183 @@
+{
+  "chart": "Macbeth ColorChecker Classic",
+  "patch_count": 24,
+  "neutrals": [19, 20, 21, 22, 23, 24],
+
+  "patches": [
+    {
+      "index": 1,
+      "name": "dark skin",
+      "type": "chromatic",
+      "RGB": { "R": 115, "G": 82, "B": 68 },
+      "LAB": { "L": 38.0168, "a": 11.7960, "b": 13.6661 }
+    },
+    {
+      "index": 2,
+      "name": "light skin",
+      "type": "chromatic",
+      "RGB": { "R": 194, "G": 150, "B": 130 },
+      "LAB": { "L": 65.6673, "a": 13.6733, "b": 16.9012 }
+    },
+    {
+      "index": 3,
+      "name": "blue sky",
+      "type": "chromatic",
+      "RGB": { "R": 98, "G": 122, "B": 157 },
+      "LAB": { "L": 50.6276, "a": 0.3687, "b": -21.5969 }
+    },
+    {
+      "index": 4,
+      "name": "foliage",
+      "type": "chromatic",
+      "RGB": { "R": 87, "G": 108, "B": 67 },
+      "LAB": { "L": 42.9981, "a": -15.8766, "b": 20.4528 }
+    },
+    {
+      "index": 5,
+      "name": "blue flower",
+      "type": "chromatic",
+      "RGB": { "R": 133, "G": 128, "B": 177 },
+      "LAB": { "L": 55.6837, "a": 12.7612, "b": -25.1658 }
+    },
+    {
+      "index": 6,
+      "name": "bluish green",
+      "type": "chromatic",
+      "RGB": { "R": 103, "G": 189, "B": 170 },
+      "LAB": { "L": 70.9940, "a": -30.6396, "b": 1.5406 }
+    },
+    {
+      "index": 7,
+      "name": "orange",
+      "type": "chromatic",
+      "RGB": { "R": 214, "G": 126, "B": 44 },
+      "LAB": { "L": 61.1362, "a": 28.1038, "b": 56.1314 }
+    },
+    {
+      "index": 8,
+      "name": "purplish blue",
+      "type": "chromatic",
+      "RGB": { "R": 80, "G": 91, "B": 166 },
+      "LAB": { "L": 41.1203, "a": 17.4067, "b": -41.8780 }
+    },
+    {
+      "index": 9,
+      "name": "moderate red",
+      "type": "chromatic",
+      "RGB": { "R": 193, "G": 90, "B": 99 },
+      "LAB": { "L": 51.3287, "a": 42.0951, "b": 14.8850 }
+    },
+    {
+      "index": 10,
+      "name": "purple",
+      "type": "chromatic",
+      "RGB": { "R": 94, "G": 60, "B": 108 },
+      "LAB": { "L": 31.1005, "a": 24.3534, "b": -22.0964 }
+    },
+    {
+      "index": 11,
+      "name": "yellow green",
+      "type": "chromatic",
+      "RGB": { "R": 157, "G": 188, "B": 64 },
+      "LAB": { "L": 71.8963, "a": -28.1046, "b": 56.9584 }
+    },
+    {
+      "index": 12,
+      "name": "orange yellow",
+      "type": "chromatic",
+      "RGB": { "R": 224, "G": 163, "B": 46 },
+      "LAB": { "L": 71.0379, "a": 12.6018, "b": 64.9156 }
+    },
+    {
+      "index": 13,
+      "name": "blue",
+      "type": "chromatic",
+      "RGB": { "R": 56, "G": 61, "B": 150 },
+      "LAB": { "L": 30.3502, "a": 26.4315, "b": -49.6663 }
+    },
+    {
+      "index": 14,
+      "name": "green",
+      "type": "chromatic",
+      "RGB": { "R": 70, "G": 148, "B": 73 },
+      "LAB": { "L": 55.0332, "a": -40.1378, "b": 32.2984 }
+    },
+    {
+      "index": 15,
+      "name": "red",
+      "type": "chromatic",
+      "RGB": { "R": 175, "G": 54, "B": 60 },
+      "LAB": { "L": 41.3450, "a": 49.3026, "b": 24.6612 }
+    },
+    {
+      "index": 16,
+      "name": "yellow",
+      "type": "chromatic",
+      "RGB": { "R": 231, "G": 199, "B": 31 },
+      "LAB": { "L": 80.7043, "a": -3.6645, "b": 77.5480 }
+    },
+    {
+      "index": 17,
+      "name": "magenta",
+      "type": "chromatic",
+      "RGB": { "R": 187, "G": 86, "B": 149 },
+      "LAB": { "L": 51.1433, "a": 48.1463, "b": -15.2800 }
+    },
+    {
+      "index": 18,
+      "name": "cyan",
+      "type": "chromatic",
+      "RGB": { "R": 8, "G": 133, "B": 161 },
+      "LAB": { "L": 51.1495, "a": -19.7323, "b": -23.3696 }
+    },
+    {
+      "index": 19,
+      "name": "white",
+      "type": "neutral",
+      "RGB": { "R": 243, "G": 243, "B": 242 },
+      "LAB": { "L": 95.8167, "a": -0.1786, "b": 0.4851 }
+    },
+    {
+      "index": 20,
+      "name": "neutral 8",
+      "type": "neutral",
+      "RGB": { "R": 200, "G": 200, "B": 200 },
+      "LAB": { "L": 80.6041, "a": -0.0020, "b": 0.0039 }
+    },
+    {
+      "index": 21,
+      "name": "neutral 6.5",
+      "type": "neutral",
+      "RGB": { "R": 160, "G": 160, "B": 160 },
+      "LAB": { "L": 65.8678, "a": -0.0017, "b": 0.0033 }
+    },
+    {
+      "index": 22,
+      "name": "neutral 5",
+      "type": "neutral",
+      "RGB": { "R": 122, "G": 122, "B": 121 },
+      "LAB": { "L": 51.1948, "a": -0.2012, "b": 0.5486 }
+    },
+    {
+      "index": 23,
+      "name": "neutral 3.5",
+      "type": "neutral",
+      "RGB": { "R": 85, "G": 85, "B": 85 },
+      "LAB": { "L": 36.1459, "a": -0.0011, "b": 0.0021 }
+    },
+    {
+      "index": 24,
+      "name": "black",
+      "type": "neutral",
+      "RGB": { "R": 52, "G": 52, "B": 52 },
+      "LAB": { "L": 21.7043, "a": -0.0008, "b": 0.0015 }
+    }
+  ],
+
+  "metadata": {
+    "color_space": "sRGB",
+    "illuminant": "D65",
+    "observer": "2 degree",
+    "source": "X-Rite ColorChecker Classic specifications"
+  }
+}

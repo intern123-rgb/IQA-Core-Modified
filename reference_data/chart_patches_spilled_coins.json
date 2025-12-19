@@ -1,0 +1,47 @@
+{
+  "chart_name": "spilled_coins",
+  "chart_type": "texture",
+  "version": "1.1",
+  "coordinate_space": "normalized",
+
+  "reference_dimensions": {
+    "width": 2512,
+    "height": 1876
+  },
+
+  "regions": [
+    {
+      "id": "texture_roi",
+      "label": "texture_roi",
+      "type": "texture_plane",
+      "shape": "polygon",
+      "polygon": [
+        { "x": 0.2494, "y": 0.1643 },
+        { "x": 0.7491, "y": 0.1643 },
+        { "x": 0.7491, "y": 0.8347 },
+        { "x": 0.2494, "y": 0.8347 }
+      ]
+    }
+  ],
+
+  "fiducials": [
+    {
+      "label": "TL",
+      "circle": { "cx": 0.1848, "cy": 0.0819, "r": 0.0253 }
+    },
+    {
+      "label": "TR",
+      "circle": { "cx": 0.8151, "cy": 0.0788, "r": 0.0254 }
+    },
+    {
+      "label": "BR",
+      "circle": { "cx": 0.8125, "cy": 0.9190, "r": 0.0253 }
+    },
+    {
+      "label": "BL",
+      "circle": { "cx": 0.1869, "cy": 0.9195, "r": 0.0252 }
+    }
+  ],
+
+  "notes": "Reference geometry for Imatest Spilled Coins (Dead Leaves) chart. Fiducial circles define chart pose and scale. Texture ROI is the primary region for texture analysis."
+}
