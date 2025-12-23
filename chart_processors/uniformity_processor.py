@@ -419,6 +419,38 @@ class UniformityChartProcessor(ChartProcessor):
             'corner_size_percent': self.corner_size_percent,
             'corner_size_pixels': lum_meta.get('corner_size_pixels', 0)
         }
+    
+    def subsample_matrix(self, matrix, max_size=32):
+        """
+        Subsample a 2D matrix to a maximum size for display.
+        
+        Args:
+            matrix: 2D numpy array or list
+            max_size: Maximum dimension for display
+            
+        Returns:
+            Subsampled 2D list
+        """
+        if matrix is None or matrix.size == 0:
+            return []
+            
+        matrix = np.array(matrix)
+        h, w = matrix.shape
+        
+        # Calculate subsample factors
+        subsample_h = max(1, h // max_size)
+        subsample_w = max(1, w // max_size)
+        
+        # Subsample
+        subsampled = matrix[::subsample_h, ::subsample_w]
+        
+        # Ensure we don't exceed max_size
+        if subsampled.shape[0] > max_size:
+            subsampled = subsampled[:max_size]
+        if subsampled.shape[1] > max_size:
+            subsampled = subsampled[:, :max_size]
+            
+        return subsampled.tolist()
 
     def report(self, kpi_results: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -500,6 +532,118 @@ class UniformityChartProcessor(ChartProcessor):
         chart_data = {
             'profiles': None
         }
+
+        # --- Luminance Uniformity Map (Interactive Heatmap) ---
+        if 'smoothed_map' in lum_analysis and lum_analysis.get('max_value', 0) > 0:
+            smoothed = lum_analysis['smoothed_map']
+            normalized = (np.array(smoothed) / lum_analysis['max_value'])
+            subsampled = self.subsample_matrix(normalized, max_size=32)
+
+            chart_data['luminance_uniformity_map'] = {
+                'type': 'heatmap',
+                'render_mode': 'matrix',
+                'title': 'Luminance Uniformity Map',
+                'data': subsampled,  # Subsampled 2D array
+                'colorscale': {
+                    'min': 0,
+                    'max': 1,
+                    'colors': ['#000000', '#ffffff']
+                },
+                'axis_labels': {'x': 'X (pixels)', 'y': 'Y (pixels)'},
+                'summary_values': {
+                    'Center': f"{lum_analysis.get('center', 0):.3f}",
+                    'Corner Worst': f"{summary_data.get('corner_uniformity_percent', 0):.1f}%"
+                },
+                'custom_text': [chart_date, 'Normalized to max luminance']
+            }
+            
+        # --- Vignetting Map (f-stop Heatmap) ---
+        if 'fstop_map' in vig_analysis:
+            fstop_data = np.array(vig_analysis['fstop_map'])
+            subsampled = self.subsample_matrix(fstop_data, max_size=32)
+            
+            chart_data['vignetting_map'] = {
+                'type': 'heatmap',
+                'title': 'Vignetting (Light Falloff)',
+                'data': subsampled,  # Subsampled 2D array
+                'colorscale': {
+                    'min': -4,
+                    'max': 0,
+                    'colors': ['#2c3e50', '#f39c12', '#e74c3c']
+                },
+                'axis_labels': {'x': 'X (pixels)', 'y': 'Y (pixels)'},
+                'summary_values': {
+                    'Worst Corner': f"{vig_fstop:.2f} f-stops",
+                    'Gamma': f"{vig_analysis.get('gamma', 0):.2f}"
+                },
+                'custom_text': [chart_date, '0 = no loss, negative = falloff']
+            }
+
+        # --- Color Shading (R/G Ratio Heatmap) ---
+        rg_ratio = color_shading.get('rg_ratio', {})
+        if 'map' in rg_ratio:
+            rg_data = np.array(rg_ratio['map'])
+            subsampled = self.subsample_matrix(rg_data, max_size=32)
+            
+            chart_data['color_shading_rg'] = {
+                'type': 'heatmap',
+                'title': 'Color Shading (R/G Ratio)',
+                'data': subsampled,  # Subsampled 2D array
+                'colorscale': {
+                    'min': 0.8,
+                    'max': 1.2,
+                    'colors': ['#3498db', '#ecf0f1', '#e74c3c']
+                },
+                'axis_labels': {'x': 'X (pixels)', 'y': 'Y (pixels)'},
+                'summary_values': {
+                    'Center': f"{rg_ratio.get('center', 0):.3f}",
+                    'Variation': f"{rg_ratio.get('variation_percent', 0):.1f}%"
+                },
+                'custom_text': [chart_date, '1.0 = ideal color balance']
+            }
+
+        # --- Defective Pixel Map ---
+        img_w, img_h = metadata.get('image_size', (0, 0))
+        img_w, img_h = int(img_w), int(img_h)
+        if img_w > 0 and img_h > 0:
+            # Create a 32x32 grid for display
+            grid_size = 32
+            defect_grid = np.zeros((grid_size, grid_size), dtype=int)
+            
+            # Scale factors
+            scale_x = grid_size / img_w
+            scale_y = grid_size / img_h
+            
+            # Mark hot pixels
+            for x, y in defective_pixels.get('hot_pixels', {}).get('locations', []):
+                grid_x = int(x * scale_x)
+                grid_y = int(y * scale_y)
+                if 0 <= grid_x < grid_size and 0 <= grid_y < grid_size:
+                    defect_grid[grid_y, grid_x] = 1  # Hot
+            
+            # Mark dead pixels (takes precedence)
+            for x, y in defective_pixels.get('dead_pixels', {}).get('locations', []):
+                grid_x = int(x * scale_x)
+                grid_y = int(y * scale_y)
+                if 0 <= grid_x < grid_size and 0 <= grid_y < grid_size:
+                    defect_grid[grid_y, grid_x] = 2  # Dead
+
+            chart_data['defective_pixel_map'] = {
+                'type': 'heatmap',
+                'title': 'Defective Pixel Map',
+                'data': defect_grid.tolist(),  # 32x32 grid
+                'colorscale': {
+                    'min': 0,
+                    'max': 2,
+                    'colors': ['#2ecc71', '#e74c3c', '#3498db']
+                },
+                'axis_labels': {'x': 'X (pixels)', 'y': 'Y (pixels)'},
+                'summary_values': {
+                    'Hot': defective_pixels.get('hot_pixels', {}).get('count', 0),
+                    'Dead': defective_pixels.get('dead_pixels', {}).get('count', 0)
+                },
+                'custom_text': [chart_date, 'Green=OK, Red=Hot, Blue=Dead']
+            }
 
         profiles = uniformity_data.get('uniformity_profiles', {})
         if profiles:
@@ -588,7 +732,7 @@ class UniformityChartProcessor(ChartProcessor):
             chart_data['prnu_heatmap'] = {
                 'type': 'heatmap',
                 'title': 'PRNU Spatial Distribution',
-                'data': prnu_map,
+                'data': prnu_map,  # Already 2D array (8x8)
                 'colorscale': {
                     'min': 0,
                     'max': max_val,
@@ -611,44 +755,6 @@ class UniformityChartProcessor(ChartProcessor):
                     "Green=Uniform, Red=Non-uniform"
                 ]
             }
-
-        # # --- Color Shading Heatmap (R/G Ratio) ---
-        # rg_ratio = color_shading.get('rg_ratio', {})
-        # rg_map = rg_ratio.get('map', None)
-
-        # if rg_map is not None and np.size(rg_map) > 0:
-        #     flat_vals = rg_map[np.isfinite(rg_map)]
-        #     min_val = float(flat_vals.min()) if flat_vals.size else 0.8
-        #     max_val = float(flat_vals.max()) if flat_vals.size else 1.2
-
-        #     vmin = max(0.8, min_val)
-        #     vmax = min(1.2, max_val)
-
-        #     chart_data['color_shading_heatmap'] = {
-        #         'type': 'heatmap',
-        #         'title': 'Color Shading (R/G Ratio)',
-        #         'data': rg_map.tolist() if isinstance(rg_map, np.ndarray) else rg_map,
-        #         'colorscale': {
-        #             'min': vmin,
-        #             'max': vmax,
-        #             'colors': ['#2c7bb6', '#ffffbf', '#d7191c']
-        #         },
-        #         'axis_labels': {
-        #             'x': 'X (pixels)',
-        #             'y': 'Y (pixels)'
-        #         },
-        #         'summary_values': {
-        #             'Center': f"{rg_ratio.get('center', 0):.3f}",
-        #             'Variation': f"{rg_ratio.get('variation_percent', 0):.1f}%",
-        #             'Min': f"{rg_ratio.get('min', 0):.3f}",
-        #             'Max': f"{rg_ratio.get('max', 0):.3f}"
-        #         },
-        #         'custom_text': [
-        #             chart_date,
-        #             "Ideal R/G ≈ 1.0",
-        #             f"Range: {rg_ratio.get('min', 0):.3f} – {rg_ratio.get('max', 0):.3f}"
-        #         ]
-        #     }
 
         # PRNU histogram/distribution
         prnu_histogram = prnu_data.get('histogram', {})
@@ -879,81 +985,51 @@ class UniformityChartProcessor(ChartProcessor):
                 }
             }
 
-        # # --- Defective Pixel Map (Interactive Overlay) ---
-        # if defective_pixels and metadata:
-        #     hot_locs = defective_pixels.get('hot_pixels', {}).get('locations', [])
-        #     dead_locs = defective_pixels.get('dead_pixels', {}).get('locations', [])
+        # IMPORTANT:
+        # Heatmaps (Chart.js matrix plugin) require data as {x, y, v} cells
+        # NOT 2D arrays 
+        # to labels/datasets format (Chart.js standard).
+        # They are rendered separately using matrix/heatmap renderers.
 
-        #     chart_data['defective_pixel_map'] = {
-        #         'type': 'scatter',
-        #         'title': 'Defective Pixel Map',
-        #         'background_image': kpi_results.get('_image_path'),  # frontend loads image
-        #         'datasets': [
-        #             {
-        #                 'label': f"Hot Pixels ({defective_pixels['hot_pixels']['count']})",
-        #                 'data': [{'x': x, 'y': y} for x, y in hot_locs],
-        #                 'pointStyle': 'cross',
-        #                 'pointRadius': 6,
-        #                 'borderColor': 'rgba(231, 76, 60, 0.9)',
-        #                 'backgroundColor': 'rgba(231, 76, 60, 0.9)',
-        #                 'showLine': False
-        #             },
-        #             {
-        #                 'label': f"Dead Pixels ({defective_pixels['dead_pixels']['count']})",
-        #                 'data': [{'x': x, 'y': y} for x, y in dead_locs],
-        #                 'pointStyle': 'circle',
-        #                 'pointRadius': 4,
-        #                 'borderColor': 'rgba(52, 152, 219, 0.9)',
-        #                 'backgroundColor': 'rgba(52, 152, 219, 0.9)',
-        #                 'showLine': False
-        #             }
-        #         ],
-        #         'axis_labels': {
-        #             'x': 'X (pixels)',
-        #             'y': 'Y (pixels)'
-        #         },
-        #         'summary_values': {
-        #             'Hot Pixels': f"{defective_pixels['hot_pixels']['count']} "
-        #                         f"({defective_pixels['hot_pixels']['percent']:.4f}%)",
-        #             'Dead Pixels': f"{defective_pixels['dead_pixels']['count']} "
-        #                         f"({defective_pixels['dead_pixels']['percent']:.4f}%)"
-        #         },
-        #         'custom_text': [
-        #             f"{chart_date}",
-        #             f"Hot Threshold: {defective_pixels['hot_pixels']['threshold']}",
-        #             f"Dead Threshold: {defective_pixels['dead_pixels']['threshold']}",
-        #             "Red = Hot pixels, Blue = Dead pixels"
-        #         ],
-        #         'invert_y_axis': True  # image coordinates correction
-        #     }
-
-        # Restructure chart_data into standard_charts format
-        # Filter out None values and non-standard chart types
         def filter_charts(charts_dict):
-            return {k: v for k, v in charts_dict.items()
-                    if v is not None and isinstance(v, dict) and 'labels' in v and 'datasets' in v}
+            filtered = {}
+            for k, v in charts_dict.items():
+                if not isinstance(v, dict):
+                    continue
+                chart_type = v.get('type')
+                if chart_type in ['line', 'bar'] and 'labels' in v and 'datasets' in v:
+                    filtered[k] = v
+                elif chart_type == 'heatmap' and 'data' in v:
+                    filtered[k] = v
+            return filtered
 
         filtered_charts = filter_charts(chart_data)
         chart_groups = []
-        if filtered_charts:
+
+        # Extract heatmaps for separate rendering
+        heatmaps = {}
+        line_bar_charts = {}
+
+        for k, v in filtered_charts.items():
+            if v.get('type') == 'heatmap':
+                heatmaps[k] = v
+            else:
+                line_bar_charts[k] = v
+
+        if line_bar_charts:
+            # Profile / line / bar charts group
             chart_groups.append({
-                'title': 'Uniformity Profiles',
-                'charts': filtered_charts
+                'title': 'Uniformity Profiles & Analysis',
+                'charts': line_bar_charts
             })
 
         final_chart_data = {
             'standard_charts': {},
             'chart_groups': chart_groups,
-            'prnu_heatmap': chart_data.get('prnu_heatmap'),
-            # 'color_shading_heatmap': chart_data.get('color_shading_heatmap')
-            # 'defective_pixel_map': chart_data.get('defective_pixel_map')
         }
 
-        # print(
-        #     "DEFECTIVE PIXEL MAP PRESENT:",
-        #     'defective_pixel_map' in final_chart_data,
-        #     final_chart_data.get('defective_pixel_map') is not None
-        # )
+        # Add heatmaps separately for template rendering
+        final_chart_data.update(heatmaps)
 
         return {
             'summary': "\n".join(summary_lines),

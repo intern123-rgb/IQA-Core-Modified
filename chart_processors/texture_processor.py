@@ -309,7 +309,6 @@ class TextureChartProcessor(ChartProcessor):
                         # 🔒 SCALE REJECTION (CRITICAL)
                         sx = np.linalg.norm(H_delta[0:2, 0])
                         sy = np.linalg.norm(H_delta[0:2, 1])
-
                         scale_ok = (0.97 <= min(sx, sy)) and (max(sx, sy) <= 1.03)
 
                         if (

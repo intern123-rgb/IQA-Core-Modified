@@ -1,3 +1,5 @@
+<!-- templates/report.html -->
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -322,6 +324,30 @@
 			border-radius: 8px 8px 0 0;
         }
 
+        /* === 2x2 Uniformity Grid === */
+        .uniformity-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin-top: 30px;
+        }
+
+        .uniformity-cell {
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Stack to single column on small screens */
+        @media (max-width: 900px) {
+            .uniformity-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
         /* 1. CSS Update - Flexible Grid (handles 2+ charts per group) */
         .chart-group-content {
             display: grid;
@@ -400,18 +426,33 @@
 
         /* ========== Heatmap Styles ========== */
         .heatmap-container {
-            margin: 20px auto;
-            max-width: 500px;
+            margin: 30px auto;
+            width: max-content;
+            max-width: 100%;
+            overflow-x: auto;
         }
 
-        .heatmap-grid {
-            display: grid;
-            gap: 2px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            overflow: hidden;
-            background: #f8f9fa;
-            padding: 10px;
+        .prnu-center, .mtf-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .heatmap-large {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .heatmap-grid{
+            display:grid;
+            gap:1px;
+            border:3px solid #ddd;
+            border-radius:8px;
+            overflow:auto;
+            background:#f8f9fa;
+            padding:1px;
+            width:max-content;
+            max-width:100%;
         }
 
         .heatmap-cell {
@@ -423,8 +464,55 @@
             font-weight: bold;
             color: white;
             text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-            border-radius: 2px;
+            border-radius: 0px;
             min-height: 40px;
+        }
+
+        /* === Reduce cell size ONLY for large heatmaps === */
+        /* Luminance, Vignetting, Color Shading */
+
+        [id^="lumHeatmap_"] .heatmap-cell,
+        [id^="vigHeatmap_"] .heatmap-cell,
+        [id^="colorHeatmap_"] .heatmap-cell,
+        [id^="defectHeatmap_"] .heatmap-cell {
+            min-width: 14px;
+            min-height: 14px;
+            aspect-ratio: unset;
+            font-size: 0;             /* Hide text */
+            text-shadow: none;
+        }
+
+        /* Reduce padding & gaps for those heatmaps only */
+        [id^="lumHeatmap_"].heatmap-grid,
+        [id^="vigHeatmap_"].heatmap-grid,
+        [id^="colorHeatmap_"].heatmap-grid,
+        [id^="defectHeatmap_"].heatmap-grid {
+            gap: 0px;
+            padding: 0px;
+            width: max-content;
+            grid-template-columns: repeat(var(--cols), 14px);
+        }
+
+        /* ===============================
+        LARGE HEATMAP OVERRIDES
+        (MTF50 & PRNU ONLY)
+        =============================== */
+
+        /* MTF + PRNU: set the ACTUAL cell size */
+        [id^="mtfHeatmap_"].heatmap-grid,
+        [id^="prnuHeatmap_"].heatmap-grid{
+            --cell: 70px; /* <-- change this number and you WILL see size change */
+            grid-template-columns: repeat(var(--cols), var(--cell));
+            gap: 3px;
+            padding: 10px;
+            border-width: 4px;
+        }
+
+        [id^="mtfHeatmap_"] .heatmap-cell,
+        [id^="prnuHeatmap_"] .heatmap-cell{
+            width: var(--cell);
+            height: var(--cell);
+            font-size: 13px;
         }
 
         .heatmap-title {
@@ -438,9 +526,21 @@
         .heatmap-colorbar {
             display: flex;
             justify-content: space-between;
-            margin-top: 10px;
+            align-items: center;
+            margin-top: 12px;
             font-size: 11px;
             color: #7f8c8d;
+            width: 100%;         
+        }
+
+        .heatmap-colorbar span:nth-child(2) {
+            flex: 1;
+            text-align: center;
+        }
+
+        .heatmap-figure {
+            width: max-content;   /* critical */
+            margin: 0 auto;
         }
 
         .heatmap-summary {
@@ -564,18 +664,19 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for key, value in report.report.details.items() %}
-                            <tr>
-                                <td>{{ key|replace('_', ' ')|title }}</td>
-                                <td>
-                                    {% if value is number %}
-                                    {{ "%.2f"|format(value) }}
-                                    {% else %}
-                                    {{ value }}
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
+                                    {% for key, value in report.report.details.items() %}
+                                    <tr>
+                                        <td>{{ key|replace('_', ' ')|title }}</td>
+                                        <td>
+                                            {# Safely detect non-string, non-iterable/non-mapping values (numbers) #}
+                                            {% if value is not none and not (value is string) and not (value is mapping) and not (value is iterable) %}
+                                                {{ "%.2f"|format(value) }}
+                                            {% else %}
+                                                {{ value }}
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
                             <tr>
                                 <td><strong>Score</strong></td>
                                 <td><strong>{{ "%.1f"|format(report.report.score) }}/100</strong></td>
@@ -838,14 +939,16 @@
             {# ===== MTF Heatmap (eSFR Processor) ===== #}
             {% if report.report.chart_data.mtf_heatmap %}
             {% set heatmap = report.report.chart_data.mtf_heatmap %}
-            <div class="heatmap-container">
+            <div class="heatmap-container mtf-center heatmap-large">
                 <div class="heatmap-title">{{ heatmap.title|default('MTF50 Spatial Heatmap') }}</div>
-                <div id="mtfHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
-                     style="grid-template-columns: repeat({{ heatmap.data[0]|length }}, 1fr);"></div>
-                <div class="heatmap-colorbar">
-                    <span>{{ heatmap.colorscale.min|round(4) }}</span>
-                    <span>Low → High MTF50</span>
-                    <span>{{ heatmap.colorscale.max|round(4) }}</span>
+                <div class="heatmap-figure">
+                    <div id="mtfHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
+                        style="--cols: {{ heatmap.data[0]|length }};"></div>
+                    <div class="heatmap-colorbar">
+                        <span>{{ heatmap.colorscale.min|round(4) }}</span>
+                        <span>Low → High MTF50</span>
+                        <span>{{ heatmap.colorscale.max|round(4) }}</span>
+                    </div>
                 </div>
                 {% if heatmap.summary_values %}
                 <div class="heatmap-summary">
@@ -907,14 +1010,16 @@
             {# ===== PRNU Heatmap (Uniformity Processor) ===== #}
             {% if report.report.chart_data.prnu_heatmap %}
             {% set prnu_heatmap = report.report.chart_data.prnu_heatmap %}
-            <div class="heatmap-container">
+            <div class="heatmap-container prnu-center heatmap-large">
                 <div class="heatmap-title">{{ prnu_heatmap.title|default('PRNU Spatial Distribution') }}</div>
-                <div id="prnuHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
-                     style="grid-template-columns: repeat({{ prnu_heatmap.data[0]|length if prnu_heatmap.data else 1 }}, 1fr);"></div>
-                <div class="heatmap-colorbar">
-                    <span>{{ prnu_heatmap.colorscale.min|round(2) }}%</span>
-                    <span>Green=Uniform → Red=Non-uniform</span>
-                    <span>{{ prnu_heatmap.colorscale.max|round(2) }}%</span>
+                <div class="heatmap-figure">
+                    <div id="prnuHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}" class="heatmap-grid"
+                        style="--cols: {{ prnu_heatmap.data[0]|length if prnu_heatmap.data else 1 }};"></div>
+                    <div class="heatmap-colorbar">
+                        <span>{{ prnu_heatmap.colorscale.min|round(2) }}%</span>
+                        <span>Green=Uniform → Red=Non-uniform</span>
+                        <span>{{ prnu_heatmap.colorscale.max|round(2) }}%</span>
+                    </div>
                 </div>
                 {% if prnu_heatmap.summary_values %}
                 <div class="heatmap-summary">
@@ -968,6 +1073,221 @@
             </script>
             {% endif %}
 
+            {% if report.report.chart_data %}
+            <div class="uniformity-grid">
+
+                <!-- Luminance -->
+                {% if report.report.chart_data.luminance_uniformity_map %}
+                {% set lum_heatmap = report.report.chart_data.luminance_uniformity_map %}
+                <div class="uniformity-cell">
+                    <div class="heatmap-container">
+                        <div class="heatmap-title">{{ lum_heatmap.title|default('Luminance Uniformity Map') }}</div>
+                        <div id="lumHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}"
+                            class="heatmap-grid"
+                            style="grid-template-columns: repeat({{ lum_heatmap.data[0]|length }}, 14px);"></div>
+                        <div class="heatmap-colorbar">
+                            <span>{{ lum_heatmap.colorscale.min|round(3) }}</span>
+                            <span>Black=Dark → White=Bright</span>
+                            <span>{{ lum_heatmap.colorscale.max|round(3) }}</span>
+                        </div>
+                        {% if lum_heatmap.summary_values %}
+                        <div class="heatmap-summary">
+                            {% for k, v in lum_heatmap.summary_values.items() %}
+                            <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <script>
+                (function() {
+                    const heatmapData = {{ lum_heatmap.data|tojson }};
+                    const colorscale = {{ lum_heatmap.colorscale|tojson }};
+                    const container = document.getElementById('lumHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+                    if (heatmapData && container) {
+                        const minVal = colorscale.min;
+                        const maxVal = colorscale.max;
+                        const range = maxVal - minVal || 1;
+                        heatmapData.forEach(row => {
+                            row.forEach(val => {
+                                const cell = document.createElement('div');
+                                cell.className = 'heatmap-cell';
+                                // Normalize value to 0-1
+                                const normalized = (val - minVal) / range;
+                                // Grayscale
+                                const gray = Math.round(normalized * 255);
+                                cell.style.backgroundColor = `rgb(${gray}, ${gray}, ${gray})`;
+                                cell.textContent = '';
+                                cell.title = `Luminance: ${val.toFixed(3)}`;
+                                container.appendChild(cell);
+                            });
+                        });
+                    }
+                })();
+                </script>
+                {% endif %}
+
+                <!-- Vignetting -->
+                {% if report.report.chart_data.vignetting_map %}
+                {% set vig_heatmap = report.report.chart_data.vignetting_map %}
+                <div class="uniformity-cell">
+                    <div class="heatmap-container">
+                        <div class="heatmap-title">{{ vig_heatmap.title|default('Vignetting (Light Falloff)') }}</div>
+                        <div id="vigHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}"
+                            class="heatmap-grid"
+                            style="grid-template-columns: repeat({{ vig_heatmap.data[0]|length }}, 14px);"></div>
+                        <div class="heatmap-colorbar">
+                            <span>{{ vig_heatmap.colorscale.min|round(2) }} f-stops</span>
+                            <span>White=No loss → Black=Heavy loss</span>
+                            <span>{{ vig_heatmap.colorscale.max|round(2) }} f-stops</span>
+                        </div>
+                        {% if vig_heatmap.summary_values %}
+                        <div class="heatmap-summary">
+                            {% for k, v in vig_heatmap.summary_values.items() %}
+                            <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <script>
+                (function() {
+                    const heatmapData = {{ vig_heatmap.data|tojson }};
+                    const colorscale = {{ vig_heatmap.colorscale|tojson }};
+                    const container = document.getElementById('vigHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+                    if (heatmapData && container) {
+                        const minVal = colorscale.min;
+                        const maxVal = colorscale.max;
+                        const range = maxVal - minVal || 1;
+                        heatmapData.forEach(row => {
+                            row.forEach(val => {
+                                const cell = document.createElement('div');
+                                cell.className = 'heatmap-cell';
+                                // Normalize value to 0-1 (invert so 0 loss = white, heavy loss = black)
+                                const normalized = 1 - ((val - minVal) / range);
+                                // Grayscale
+                                const gray = Math.round(normalized * 255);
+                                cell.style.backgroundColor = `rgb(${gray}, ${gray}, ${gray})`;
+                                cell.textContent = '';
+                                cell.title = `Vignetting: ${val.toFixed(2)} f-stops`;
+                                container.appendChild(cell);
+                            });
+                        });
+                    }
+                })();
+                </script>
+                {% endif %}
+
+                <!-- Color Shading -->
+                {% if report.report.chart_data.color_shading_rg %}
+                {% set color_heatmap = report.report.chart_data.color_shading_rg %}
+                <div class="uniformity-cell">
+                    <div class="heatmap-container">
+                        <div class="heatmap-title">{{ color_heatmap.title|default('Color Shading (R/G Ratio)') }}</div>
+                        <div id="colorHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}"
+                            class="heatmap-grid"
+                            style="grid-template-columns: repeat({{ color_heatmap.data[0]|length }}, 14px);"></div>
+                        <div class="heatmap-colorbar">
+                            <span>{{ color_heatmap.colorscale.min|round(3) }}</span>
+                            <span>Blue=Low R/G → Red=High R/G</span>
+                            <span>{{ color_heatmap.colorscale.max|round(3) }}</span>
+                        </div>
+                        {% if color_heatmap.summary_values %}
+                        <div class="heatmap-summary">
+                            {% for k, v in color_heatmap.summary_values.items() %}
+                            <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <script>
+                (function() {
+                    const heatmapData = {{ color_heatmap.data|tojson }};
+                    const colorscale = {{ color_heatmap.colorscale|tojson }};
+                    const container = document.getElementById('colorHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+                    if (heatmapData && container) {
+                        const minVal = colorscale.min;
+                        const maxVal = colorscale.max;
+                        const range = maxVal - minVal || 1;
+                        heatmapData.forEach(row => {
+                            row.forEach(val => {
+                                const cell = document.createElement('div');
+                                cell.className = 'heatmap-cell';
+                                // Normalize value to 0-1
+                                const normalized = (val - minVal) / range;
+                                // Blue to Red
+                                const r = Math.round(normalized * 255);
+                                const b = Math.round((1 - normalized) * 255);
+                                const g = 0;
+                                cell.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+                                cell.textContent = '';
+                                cell.title = `R/G Ratio: ${val.toFixed(3)}`;
+                                container.appendChild(cell);
+                            });
+                        });
+                    }
+                })();
+                </script>
+                {% endif %}
+
+                <!-- Defective Pixels -->
+                {% if report.report.chart_data.defective_pixel_map %}
+                {% set defect_heatmap = report.report.chart_data.defective_pixel_map %}
+                <div class="uniformity-cell">
+                    <div class="heatmap-container">
+                        <div class="heatmap-title">{{ defect_heatmap.title|default('Defective Pixel Map') }}</div>
+                        <div id="defectHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}"
+                            class="heatmap-grid"
+                            style="grid-template-columns: repeat({{ defect_heatmap.data[0]|length }}, 14px);"></div>
+                        <div class="heatmap-colorbar">
+                            <span>0</span>
+                            <span>Green=OK, Red=Hot, Blue=Dead</span>
+                            <span>2</span>
+                        </div>
+                        {% if defect_heatmap.summary_values %}
+                        <div class="heatmap-summary">
+                            {% for k, v in defect_heatmap.summary_values.items() %}
+                            <div class="heatmap-summary-item"><strong>{{ k }}:</strong> {{ v }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <script>
+                (function() {
+                    const heatmapData = {{ defect_heatmap.data|tojson }};
+                    const colorscale = {{ defect_heatmap.colorscale|tojson }};
+                    const container = document.getElementById('defectHeatmap_{{ report.chart_name|lower|replace(' ', '-') }}');
+                    if (heatmapData && container) {
+                        heatmapData.forEach(row => {
+                            row.forEach(val => {
+                                const cell = document.createElement('div');
+                                cell.className = 'heatmap-cell';
+                                // Color based on defect type
+                                if (val === 0) {
+                                    cell.style.backgroundColor = '#2ecc71'; // Green for OK
+                                    cell.textContent = '';
+                                    cell.title = 'Normal pixel';
+                                } else if (val === 1) {
+                                    cell.style.backgroundColor = '#e74c3c'; // Red for hot
+                                    cell.textContent = '';
+                                    cell.title = 'Hot pixel';
+                                } else if (val === 2) {
+                                    cell.style.backgroundColor = '#3498db'; // Blue for dead
+                                    cell.textContent = '';
+                                    cell.title = 'Dead pixel';
+                                }
+                                container.appendChild(cell);
+                            });
+                        });
+                    }
+                })();
+                </script>
+                {% endif %}
+            </div>
+            {% endif %}
+
             {# ===== Chart Groups (Side-by-Side Layout) ===== #}
             {% if report.report.chart_data and report.report.chart_data.chart_groups %}
             <div style="margin-top: 30px;">
@@ -1014,7 +1334,13 @@
         {% if chart_val %}
         new Chart(document.getElementById('grp_{{ loop.index0 }}_{{ chart_key }}_{{ report.chart_type }}'), {
             type: '{{ chart_val.type|default("line") }}',
-            data: { labels: {{ chart_val.labels|tojson }}, datasets: {{ chart_val.datasets|tojson }} },
+            {% if chart_val.type != "heatmap" %}
+            data: {
+            labels: {{ chart_val.labels | default([]) | tojson }},
+            datasets: {{ chart_val.datasets | default([]) | tojson }}
+            },
+            {% endif %}
+
             options: {
                 responsive: true, maintainAspectRatio: false,
                 plugins: { 

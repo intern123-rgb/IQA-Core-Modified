@@ -207,6 +207,16 @@ class KPIWorkflow:
             print(f"[OK] Generated report analysis")
             print(f"[OK] Score: {report_data.get('score', 0):.1f}/100")
             print(f"[OK] Status: {report_data.get('status', 'UNKNOWN')}")
+            
+            # Debug: Print chart_data structure
+            if 'chart_data' in report_data:
+                print(f"[DEBUG] Chart data keys: {list(report_data['chart_data'].keys())}")
+                if 'luminance_uniformity_map' in report_data['chart_data']:
+                    print(f"[DEBUG] Luminance uniformity map found with data shape: {len(report_data['chart_data']['luminance_uniformity_map'].get('data', []))}x{len(report_data['chart_data']['luminance_uniformity_map'].get('data', [[]])[0]) if report_data['chart_data']['luminance_uniformity_map'].get('data') else 0}")
+                else:
+                    print("[DEBUG] No luminance_uniformity_map in chart_data")
+            else:
+                print("[DEBUG] No chart_data in report_data")
 
             # Return results
             return {

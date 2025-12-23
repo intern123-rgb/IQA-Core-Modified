@@ -11,10 +11,13 @@ from typing import Dict, List, Any
 import datetime
 from jinja2 import Environment, FileSystemLoader
 
-def convert_numpy_types(obj):
-    """Recursively convert numpy types to Python native types for JSON serialization."""
-    import numpy as np
 
+# ==============================
+# Utilities
+# ==============================
+
+def convert_numpy_types(obj):
+    """Recursively convert numpy types to Python native types."""
     if isinstance(obj, np.integer):
         return int(obj)
     elif isinstance(obj, np.floating):
@@ -22,150 +25,175 @@ def convert_numpy_types(obj):
     elif isinstance(obj, np.ndarray):
         return obj.tolist()
     elif isinstance(obj, dict):
-        return {key: convert_numpy_types(value) for key, value in obj.items()}
+        return {k: convert_numpy_types(v) for k, v in obj.items()}
     elif isinstance(obj, list):
-        return [convert_numpy_types(item) for item in obj]
-    else:
-        return obj
+        return [convert_numpy_types(v) for v in obj]
+    return obj
+
+
+# ==============================
+# Chart Data Validation
+# ==============================
+
+def validate_chart_data(chart_data: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Normalize + validate chart_data so Jinja never breaks.
+    Matches keys expected by report.html.
+    """
+    if not isinstance(chart_data, dict):
+        return {}
+
+    # ---- Normalize legacy keys ----
+    key_map = {
+        "chartgroups": "chart_groups",
+        "standardcharts": "standard_charts",
+        "edgeanalysistabs": "edge_analysis_tabs",
+    }
+
+    for old, new in key_map.items():
+        if old in chart_data and new not in chart_data:
+            chart_data[new] = chart_data.pop(old)
+
+    # ---- Validate chart_groups ----
+    if "chart_groups" in chart_data and isinstance(chart_data["chart_groups"], list):
+        for group in chart_data["chart_groups"]:
+            if not isinstance(group, dict):
+                continue
+            charts = group.get("charts", {})
+            if not isinstance(charts, dict):
+                group["charts"] = {}
+                continue
+
+            clean_charts = {}
+            for k, v in charts.items():
+                if not isinstance(v, dict):
+                    continue
+                if v.get("type") != "heatmap":
+                    v.setdefault("labels", [])
+                    v.setdefault("datasets", [])
+                clean_charts[k] = v
+            group["charts"] = clean_charts
+
+    # ---- Validate standard_charts ----
+    if "standard_charts" in chart_data and isinstance(chart_data["standard_charts"], dict):
+        clean_std = {}
+        for k, v in chart_data["standard_charts"].items():
+            if not isinstance(v, dict):
+                continue
+            if v.get("type") != "heatmap":
+                v.setdefault("labels", [])
+                v.setdefault("datasets", [])
+            clean_std[k] = v
+        chart_data["standard_charts"] = clean_std
+
+    # ---- Validate edge_analysis_tabs ----
+    if "edge_analysis_tabs" in chart_data and isinstance(chart_data["edge_analysis_tabs"], list):
+        for tab in chart_data["edge_analysis_tabs"]:
+            if not isinstance(tab, dict):
+                continue
+            for key in ("esf_chart", "lsf_chart"):
+                if key in tab and isinstance(tab[key], dict):
+                    tab[key].setdefault("labels", [])
+                    tab[key].setdefault("datasets", [])
+
+    return chart_data
+
+
+# ==============================
+# Spider Chart
+# ==============================
 
 def generate_spider_chart(scores: Dict[str, float], output_path: str):
-    """
-    Generate a spider/radar chart for IQ scores.
-
-    Args:
-        scores: Dictionary mapping category names to scores (0-100)
-        output_path: Path to save the chart image
-    """
     categories = list(scores.keys())
     values = list(scores.values())
 
-    # Number of variables
     N = len(categories)
-
-    # Compute angle for each axis
     angles = [n / float(N) * 2 * np.pi for n in range(N)]
-    values += values[:1]  # Close the loop
-    angles += angles[:1]  # Close the loop
+    angles += angles[:1]
+    values += values[:1]
 
-    # Initialize plot
     fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
-
-    # Draw one axe per variable + add labels
-    plt.xticks(angles[:-1], categories, color='grey', size=10)
-
-    # Draw ylabels
+    plt.xticks(angles[:-1], categories, size=10)
     ax.set_rlabel_position(0)
-    plt.yticks([20, 40, 60, 80, 100], ["20", "40", "60", "80", "100"], color="grey", size=7)
+    plt.yticks([20, 40, 60, 80, 100])
     plt.ylim(0, 100)
 
-    # Plot data
-    ax.plot(angles, values, linewidth=1, linestyle='solid')
-    ax.fill(angles, values, 'b', alpha=0.1)
+    ax.plot(angles, values, linewidth=1)
+    ax.fill(angles, values, alpha=0.1)
 
-    plt.title("IQ Score Analysis", size=15, color='blue', y=1.1)
-
-    plt.savefig(output_path, bbox_inches='tight')
+    plt.title("IQ Score Analysis", y=1.1)
+    plt.savefig(output_path, bbox_inches="tight")
     plt.close()
 
+
+# ==============================
+# HTML Report Generator
+# ==============================
+
 def generate_html_report(reports: List[Dict[str, Any]], output_path: str):
-    """
-    Generate a consolidated HTML report using Jinja2.
-
-    Args:
-        reports: List of report dictionaries from processors
-        output_path: Path to save the HTML file
-    """
-
-    # Calculate global score
     total_score = 0
-    count = 0
-    scores_for_chart = {}
-
-    # Prepare data for template
+    scores_for_chart = []
     processed_reports = []
 
     for report in reports:
-        chart_name = report.get('chart_name', 'Unknown')
-        score = report.get('report', {}).get('score', 0)
+        score = report.get("report", {}).get("score", 0)
         total_score += score
-        count += 1
-        scores_for_chart[chart_name] = score
+        scores_for_chart.append(score)
 
-        # Add relative path for visualization
-        viz_path = report.get('results_viz', '')
-        if viz_path:
-            report['results_viz_rel'] = Path(viz_path).name
+        # Relative paths
+        if report.get("results_viz"):
+            report["results_viz_rel"] = Path(report["results_viz"]).name
         else:
-            report['results_viz_rel'] = ""
+            report["results_viz_rel"] = ""
 
-        # Add relative path for detection visualization
-        det_path = report.get('detection_viz', '')
-        if det_path:
-            report['detection_viz_rel'] = Path(det_path).name
+        if report.get("detection_viz"):
+            report["detection_viz_rel"] = Path(report["detection_viz"]).name
         else:
-            report['detection_viz_rel'] = ""
+            report["detection_viz_rel"] = ""
 
         processed_reports.append(report)
 
-    global_score = total_score / count if count > 0 else 0
+    global_score = total_score / len(processed_reports) if processed_reports else 0
 
-    # Generate spider chart
-    spider_chart_path = Path(output_path).parent / "spider_chart.png"
-    if scores_for_chart:
-        generate_spider_chart(scores_for_chart, str(spider_chart_path))
+    # Spider chart
+    spider_chart_rel = None
+    if processed_reports:
+        scores = {
+            r.get("chart_name", f"C{i}"): r.get("report", {}).get("score", 0)
+            for i, r in enumerate(processed_reports)
+        }
+        spider_path = Path(output_path).parent / "spider_chart.png"
+        generate_spider_chart(scores, spider_path)
         spider_chart_rel = "spider_chart.png"
-    else:
-        spider_chart_rel = None
 
-    # Setup Jinja2 environment
-    # Assuming templates are in 'templates' directory at project root
-    # We need to find the project root relative to this file
-    # This file is in visualizations/report_generator.py
-    # So project root is ../../
+    # Convert numpy → python
+    processed_reports = convert_numpy_types(processed_reports)
 
-    project_root = Path(__file__).resolve().parent.parent.parent
-    # Or simpler, assume we run from project root, so 'templates' is in CWD
-    # But better to be robust
+    # Validate chart_data
+    for r in processed_reports:
+        if "report" in r and "chart_data" in r["report"]:
+            r["report"]["chart_data"] = validate_chart_data(
+                r["report"]["chart_data"]
+            )
 
-    # Try to find templates dir
-    possible_roots = [
-        Path.cwd(),
-        Path(__file__).resolve().parent.parent,
-        Path(__file__).resolve().parent.parent.parent
-    ]
-
+    # Jinja setup
     template_dir = None
-    for root in possible_roots:
+    for root in [Path.cwd(), Path(__file__).resolve().parent.parent]:
         if (root / "templates").exists():
             template_dir = root / "templates"
             break
 
     if template_dir is None:
-        # Fallback to creating it in CWD if not found (should have been created)
-        template_dir = Path.cwd() / "templates"
-        template_dir.mkdir(exist_ok=True)
-        print(f"[WARNING] Templates directory not found, using {template_dir}")
+        raise RuntimeError("templates/report.html not found")
 
     env = Environment(loader=FileSystemLoader(str(template_dir)))
+    template = env.get_template("report.html")
 
-    try:
-        template = env.get_template("report.html")
-    except Exception as e:
-        print(f"[ERROR] Could not load template report.html: {e}")
-        # Fallback to simple string if template fails?
-        # For now, let's raise or print error
-        return
-
-    # Render template
-    # Convert numpy types to Python types for JSON serialization
-    processed_reports = convert_numpy_types(processed_reports)
-
-    html_content = template.render(
+    html = template.render(
         reports=processed_reports,
         global_score=global_score,
         spider_chart_path=spider_chart_rel,
-        generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     )
 
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write(html_content)
+    Path(output_path).write_text(html, encoding="utf-8")
